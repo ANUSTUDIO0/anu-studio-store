@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://anustudio.vercel.app/sitemap.xml
