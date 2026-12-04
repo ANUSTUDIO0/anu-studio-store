@@ -18,7 +18,6 @@ function home() {
   const hero = site.hero || {};
   const slides = hero.slides?.length ? hero.slides : [{ image_url: '/assets/hero-couple.jpg', alt: 'ANU STUDIO couple' }, { image_url: '/assets/hero-luxury.jpg', alt: 'ANU STUDIO luxury' }, { image_url: '/assets/hero-couple.jpg', alt: 'ANU STUDIO fashion' }];
   app.innerHTML = `<section class="hero">${slides.map((s, i) => `<div class="slide ${i === 0 ? 'active' : ''}"><img src="${esc(s.image_url || '/assets/hero-couple.jpg')}" alt="${esc(s.alt || 'ANU STUDIO')}"></div>`).join('')}<div class="hero-copy"><h1>${esc(hero.title || 'ANU STUDIO')}</h1><p>${esc(hero.tagline || 'Your Style. Your Story.')}</p><p>${esc(hero.line || 'Fashion • Bags • Jewelry • Lifestyle')}</p><a class="btn" href="#/shop">SHOP COLLECTION</a></div><div class="dots">${slides.map((_, i) => `<button data-slide="${i}" class="${i === 0 ? 'active' : ''}" aria-label="Slide ${i + 1}"></button>`).join('')}</div></section>
-  <section class="section"><h2>Shop by Category</h2><div class="grid">${['handbags','jewelry','hoodies','totes'].map((c) => `<a class="card" href="#/shop/${c}"><h3>${c.toUpperCase()}</h3><p class="muted">Explore ${c}</p></a>`).join('')}</div></section>
   <section class="section"><h2>New Arrivals</h2><div class="grid">${products.filter((p) => p.is_new).map(productCard).join('') || products.slice(0, 4).map(productCard).join('')}</div></section>
   <section class="section"><h2>Best Sellers</h2><div class="grid">${products.filter((p) => p.is_best_seller).map(productCard).join('')}</div></section>`;
   let idx = 0; const slideEls = [...document.querySelectorAll('.slide')]; const dots = [...document.querySelectorAll('[data-slide]')];
@@ -79,5 +78,9 @@ async function route() {
   return home();
 }
 document.getElementById('cartBtn').onclick = () => { location.hash = '#/cart'; };
+const menuBtn = document.getElementById('menuBtn'); const categoryMenu = document.getElementById('categoryMenu');
+menuBtn.onclick = (e) => { e.stopPropagation(); const open = categoryMenu.classList.toggle('open'); menuBtn.setAttribute('aria-expanded', open); };
+categoryMenu.querySelectorAll('a').forEach((a) => a.onclick = () => { categoryMenu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); });
+document.addEventListener('click', (e) => { if (!categoryMenu.contains(e.target)) { categoryMenu.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); } });
 window.addEventListener('hashchange', route);
 (async () => { saveCart(); try { const [p, c] = await Promise.all([api('/api/products'), api('/api/content')]); products = p.products || []; site = c.site || {}; social = c.social || {}; } catch { products = []; } renderFooter(); route(); })();
