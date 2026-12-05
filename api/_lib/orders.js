@@ -2,7 +2,8 @@ const { supabaseAdmin, json, parseBody } = require('./_supabase');
 
 const PAYMENT_METHODS = { cod: 'Cash on Delivery', js_zindigi: 'JS Bank Zindigi App (Advance Payment)' };
 function paymentFromNote(note) { const text = String(note || ''); if (/JS Bank Zindigi/i.test(text)) return 'js_zindigi'; if (/Cash on Delivery/i.test(text)) return 'cod'; return ''; }
-function withPayment(order) { if (!order) return order; const method = paymentFromNote(order.note); return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded' }; }
+function receiptPathFromNote(note) { const match = String(note || '').match(/Transaction receipt picture:\s*(\S+)/i); return match ? match[1] : ''; }
+function withPayment(order) { if (!order) return order; const method = paymentFromNote(order.note); return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded', payment_receipt_path: receiptPathFromNote(order.note) }; }
 
 exports.handler = async (event) => {
   try {
@@ -26,12 +27,12 @@ exports.handler = async (event) => {
       const paymentMethod = PAYMENT_METHODS[body.payment_method] ? body.payment_method : 'cod';
       const customer = { ...(body.customer || {}) };
       const note = String(customer.note || '').trim();
-      if (paymentMethod === 'js_zindigi' && !note) return json(400, { error: 'Transaction receipt/reference is required for JS Bank Zindigi advance payment' });
-      const noteLabel = paymentMethod === 'js_zindigi' ? 'Transaction receipt/reference' : 'Customer note';
-      customer.note = `Payment method: ${PAYMENT_METHODS[paymentMethod]}${note ? `\n${noteLabel}: ${note}` : ''}`;
+      const receiptPath = String(body.payment_receipt_path || '').trim();
+      if (paymentMethod === 'js_zindigi' && !receiptPath) return json(400, { error: 'Transaction receipt picture is required for JS Bank Zindigi advance payment' });
+      customer.note = `Payment method: ${PAYMENT_METHODS[paymentMethod]}${receiptPath ? `\nTransaction receipt picture: ${receiptPath}` : ''}${note ? `\nCustomer note: ${note}` : ''}`;
       const { data, error } = await supabase.rpc('place_order', { p_customer: customer, p_items: body.items || [], p_voucher: body.voucher || '' });
       if (error) throw error;
-      return json(201, { ...data, payment_method: paymentMethod, payment_label: PAYMENT_METHODS[paymentMethod] });
+      return json(201, { ...data, payment_method: paymentMethod, payment_label: PAYMENT_METHODS[paymentMethod], payment_receipt_path: receiptPath });
     }
     if (event.httpMethod === 'GET') {
       const q = event.queryStringParameters || {};

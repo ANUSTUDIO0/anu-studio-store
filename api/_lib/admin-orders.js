@@ -3,7 +3,8 @@ const { requireOwner } = require('./_auth');
 
 const PAYMENT_METHODS = { cod: 'Cash on Delivery', js_zindigi: 'JS Bank Zindigi App (Advance Payment)' };
 function paymentFromNote(note) { const text = String(note || ''); if (/JS Bank Zindigi/i.test(text)) return 'js_zindigi'; if (/Cash on Delivery/i.test(text)) return 'cod'; return ''; }
-function withPayment(order) { const method = paymentFromNote(order.note); return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded' }; }
+function receiptPathFromNote(note) { const match = String(note || '').match(/Transaction receipt picture:\s*(\S+)/i); return match ? match[1] : ''; }
+async function withPayment(order, supabase) { const method = paymentFromNote(order.note); const receiptPath = receiptPathFromNote(order.note); let receiptUrl = ''; if (receiptPath) { const { data } = await supabase.storage.from('payment-receipts').createSignedUrl(receiptPath, 3600); receiptUrl = data?.signedUrl || ''; } return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded', payment_receipt_path: receiptPath, payment_receipt_url: receiptUrl }; }
 
 exports.handler = async (event) => {
   const owner = await requireOwner(event);
@@ -14,7 +15,8 @@ exports.handler = async (event) => {
       const { data: orders, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
       if (error) throw error;
       const { data: items } = await supabase.from('order_items').select('*');
-      return json(200, { orders: (orders || []).map(withPayment), items: items || [] });
+      const ordersWithPayment = await Promise.all((orders || []).map((order) => withPayment(order, supabase)));
+      return json(200, { orders: ordersWithPayment, items: items || [] });
     }
     if (event.httpMethod === 'POST') {
       const body = parseBody(event);
