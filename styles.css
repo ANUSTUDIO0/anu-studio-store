@@ -17,3 +17,4 @@ body{background:radial-gradient(circle at top,#1d150d 0,#080706 42%)}.nav{box-sh
 @media (prefers-color-scheme: light) and (max-width:700px){.hero{background:#fffaf0}.hero-copy{background:linear-gradient(180deg,#fffaf0,#f7f1e5);color:#171106}.dots{background:#f7f1e5}}
 @media (prefers-color-scheme: dark){:root{color-scheme:dark}}
 .cart-btn{display:inline-flex;align-items:center;gap:8px}.cart-icon{width:19px;height:19px;flex:0 0 auto}.cart-count{min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#171106;color:var(--gold);font-size:12px;padding:0 6px}
+body{overflow-x:hidden}.topbar{gap:12px}.topbar span{min-width:0}@media(max-width:700px){.topbar{justify-content:center;flex-wrap:wrap;text-align:center;letter-spacing:.04em}.nav{padding:10px 12px}.brand{min-width:0}.brand span{white-space:nowrap}.nav-actions{flex:0 0 auto}.cart-btn{padding:9px 12px}}
