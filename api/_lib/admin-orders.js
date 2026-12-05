@@ -1,6 +1,10 @@
 const { json, parseBody } = require('./_supabase');
 const { requireOwner } = require('./_auth');
 
+const PAYMENT_METHODS = { cod: 'Cash on Delivery', js_zindigi: 'JS Bank Zindigi App (Advance Payment)' };
+function paymentFromNote(note) { const text = String(note || ''); if (/JS Bank Zindigi/i.test(text)) return 'js_zindigi'; if (/Cash on Delivery/i.test(text)) return 'cod'; return ''; }
+function withPayment(order) { const method = paymentFromNote(order.note); return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded' }; }
+
 exports.handler = async (event) => {
   const owner = await requireOwner(event);
   if (owner.error) return owner.error;
@@ -10,7 +14,7 @@ exports.handler = async (event) => {
       const { data: orders, error } = await supabase.from('orders').select('*').order('created_at', { ascending: false });
       if (error) throw error;
       const { data: items } = await supabase.from('order_items').select('*');
-      return json(200, { orders: orders || [], items: items || [] });
+      return json(200, { orders: (orders || []).map(withPayment), items: items || [] });
     }
     if (event.httpMethod === 'POST') {
       const body = parseBody(event);

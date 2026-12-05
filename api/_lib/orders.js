@@ -1,5 +1,9 @@
 const { supabaseAdmin, json, parseBody } = require('./_supabase');
 
+const PAYMENT_METHODS = { cod: 'Cash on Delivery', js_zindigi: 'JS Bank Zindigi App (Advance Payment)' };
+function paymentFromNote(note) { const text = String(note || ''); if (/JS Bank Zindigi/i.test(text)) return 'js_zindigi'; if (/Cash on Delivery/i.test(text)) return 'cod'; return ''; }
+function withPayment(order) { if (!order) return order; const method = paymentFromNote(order.note); return { ...order, payment_method: method, payment_label: PAYMENT_METHODS[method] || 'Not recorded' }; }
+
 exports.handler = async (event) => {
   try {
     const supabase = supabaseAdmin();
@@ -19,9 +23,13 @@ exports.handler = async (event) => {
         if (updateError) throw updateError;
         return json(200, { ok: true, status: 'Cancelled' });
       }
-      const { data, error } = await supabase.rpc('place_order', { p_customer: body.customer || {}, p_items: body.items || [], p_voucher: body.voucher || '' });
+      const paymentMethod = PAYMENT_METHODS[body.payment_method] ? body.payment_method : 'cod';
+      const customer = { ...(body.customer || {}) };
+      const note = String(customer.note || '').trim();
+      customer.note = `Payment method: ${PAYMENT_METHODS[paymentMethod]}${note ? `\nCustomer note: ${note}` : ''}`;
+      const { data, error } = await supabase.rpc('place_order', { p_customer: customer, p_items: body.items || [], p_voucher: body.voucher || '' });
       if (error) throw error;
-      return json(201, data);
+      return json(201, { ...data, payment_method: paymentMethod, payment_label: PAYMENT_METHODS[paymentMethod] });
     }
     if (event.httpMethod === 'GET') {
       const q = event.queryStringParameters || {};
@@ -30,7 +38,7 @@ exports.handler = async (event) => {
       if (error) throw error;
       if (!order) return json(404, { error: 'Order not found' });
       const { data: items } = await supabase.from('order_items').select('*').eq('order_id', order.id);
-      return json(200, { order, items: items || [] });
+      return json(200, { order: withPayment(order), items: items || [] });
     }
     return json(405, { error: 'Method not allowed' });
   } catch (error) {
