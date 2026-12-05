@@ -26,7 +26,9 @@ exports.handler = async (event) => {
       const paymentMethod = PAYMENT_METHODS[body.payment_method] ? body.payment_method : 'cod';
       const customer = { ...(body.customer || {}) };
       const note = String(customer.note || '').trim();
-      customer.note = `Payment method: ${PAYMENT_METHODS[paymentMethod]}${note ? `\nCustomer note: ${note}` : ''}`;
+      if (paymentMethod === 'js_zindigi' && !note) return json(400, { error: 'Transaction receipt/reference is required for JS Bank Zindigi advance payment' });
+      const noteLabel = paymentMethod === 'js_zindigi' ? 'Transaction receipt/reference' : 'Customer note';
+      customer.note = `Payment method: ${PAYMENT_METHODS[paymentMethod]}${note ? `\n${noteLabel}: ${note}` : ''}`;
       const { data, error } = await supabase.rpc('place_order', { p_customer: customer, p_items: body.items || [], p_voucher: body.voucher || '' });
       if (error) throw error;
       return json(201, { ...data, payment_method: paymentMethod, payment_label: PAYMENT_METHODS[paymentMethod] });
